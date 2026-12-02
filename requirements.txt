@@ -1,0 +1,19 @@
+langchain-core
+langchain-community
+langchain-text-splitters
+langchain-huggingface
+langchain-chroma
+chromadb
+sentence-transformers
+pypdf
+pypdfium2
+python-docx
+google-genai
+httpx
+python-dotenv
+flask
+# Optional (add API keys to .env to enable):
+# groq     -> pip install groq   (or use built-in urllib — no extra package needed)
+# cohere   -> built-in urllib — no extra package needed
+# huggingface inference -> built-in urllib — no extra package needed
+

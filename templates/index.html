@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Multi-Doc RAG Application</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+:root {
+  --bg-base: #06090e;
+  --bg-surface: #0b101b;
+  --bg-card: #121826;
+  --bg-card-hover: #182033;
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-focus: rgba(99, 102, 241, 0.45);
+  --primary: #6366f1;
+  --primary-light: #818cf8;
+  --primary-glow: rgba(99, 102, 241, 0.28);
+  --emerald: #10b981;
+  --emerald-glow: rgba(16, 185, 129, 0.2);
+  --amber: #f59e0b;
+  --rose: #f43f5e;
+  --cyan: #06b6d4;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --text-faint: #64748b;
+  --sidebar-w: 290px;
+  --pipe-w: 370px;
+  --hdr-h: 66px;
+  --radius: 16px;
+  --radius-sm: 9px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background: var(--bg-base);
+  color: var(--text-main);
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.ambient-glow-1 {
+  position: fixed; width: 500px; height: 500px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(99,102,241,0.08) 0%, transparent 70%);
+  top: -120px; left: -120px; pointer-events: none; z-index: 0;
+}
+.ambient-glow-2 {
+  position: fixed; width: 550px; height: 550px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(6,182,212,0.06) 0%, transparent 70%);
+  bottom: -150px; right: -150px; pointer-events: none; z-index: 0;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
+
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  z-index: 20;
+}
+#sidebar.collapsed { width: 0; }
+
+.sb-header {
+  padding: 18px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.brand-group { display: flex; align-items: center; gap: 10px; }
+.brand-badge {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: linear-gradient(135deg, #6366f1, #06b6d4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; box-shadow: 0 4px 14px var(--primary-glow);
+}
+.brand-title { font-weight: 700; font-size: 15px; color: #fff; letter-spacing: -0.02em; }
+
+.btn-new-chat {
+  background: rgba(99,102,241,0.12); color: var(--primary-light);
+  border: 1px solid rgba(99,102,241,0.3); border-radius: 8px;
+  padding: 6px 12px; font-weight: 600; font-size: 12px; cursor: pointer;
+  display: flex; align-items: center; gap: 5px; transition: all 0.2s;
+}
+.btn-new-chat:hover { background: var(--primary); color: #fff; }
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.metric-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+.metric-val { font-size: 18px; font-weight: 800; color: #fff; font-family: 'JetBrains Mono', monospace; }
+.metric-val.green { color: var(--emerald); }
+.metric-val.indigo { color: var(--primary-light); }
+.metric-label { font-size: 10px; text-transform: uppercase; color: var(--text-faint); font-weight: 700; letter-spacing: 0.05em; margin-top: 1px; }
+
+.sb-section-label {
+  padding: 14px 16px 6px; font-size: 11px; text-transform: uppercase;
+  color: var(--text-faint); font-weight: 700; letter-spacing: 0.08em;
+}
+#conv-list {
+  flex: 1; overflow-y: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 3px;
+}
+.conv-item {
+  padding: 9px 12px; border-radius: 8px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 3px; transition: all 0.15s;
+  color: var(--text-muted); position: relative;
+}
+.conv-item:hover { background: var(--bg-card); color: var(--text-main); }
+.conv-item.active { background: rgba(99,102,241,0.14); color: #fff; border: 1px solid rgba(99,102,241,0.3); }
+.conv-top-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.conv-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; }
+.conv-del {
+  opacity: 0; background: none; border: none; color: var(--rose);
+  cursor: pointer; padding: 2px 4px; border-radius: 4px; font-size: 12px;
+}
+.conv-item:hover .conv-del { opacity: 0.8; }
+.conv-del:hover { opacity: 1 !important; }
+.conv-doc-pill {
+  font-size: 10.5px; color: var(--cyan); display: flex; align-items: center; gap: 4px;
+}
+
+.sb-llm-status {
+  padding: 12px 14px; border-top: 1px solid var(--border-subtle); background: rgba(0,0,0,0.25);
+}
+.sb-llm-title { font-size: 10.5px; text-transform: uppercase; color: var(--text-faint); font-weight: 700; margin-bottom: 6px; }
+.llm-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 3px 0; font-size: 11.5px; color: var(--text-muted);
+}
+.llm-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.llm-dot.on { background: var(--emerald); box-shadow: 0 0 6px var(--emerald-glow); }
+.llm-dot.off { background: var(--text-faint); opacity: 0.35; }
+.badge-status { font-size: 9.5px; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+.badge-status.on { background: rgba(16,185,129,0.15); color: var(--emerald); }
+.badge-status.off { background: rgba(255,255,255,0.05); color: var(--text-faint); }
+
+#main { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; z-index: 1; }
+
+#header {
+  height: var(--hdr-h);
+  background: rgba(11, 16, 27, 0.7);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 24px; flex-shrink: 0;
+}
+.header-left { display: flex; align-items: center; gap: 14px; }
+.icon-btn {
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+  color: var(--text-muted); width: 36px; height: 36px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: all 0.2s; font-size: 14px;
+}
+.icon-btn:hover { background: var(--bg-card-hover); color: #fff; border-color: rgba(255,255,255,0.15); }
+.page-title { font-weight: 700; font-size: 15px; color: #fff; }
+
+.header-right { display: flex; align-items: center; gap: 10px; }
+.db-tag {
+  display: flex; align-items: center; gap: 6px; background: rgba(16,185,129,0.1);
+  border: 1px solid rgba(16,185,129,0.25); padding: 5px 12px; border-radius: 99px;
+  color: var(--emerald); font-size: 11.5px; font-weight: 600;
+}
+.pulse-circle { width: 6px; height: 6px; background: var(--emerald); border-radius: 50%; box-shadow: 0 0 8px var(--emerald); }
+
+#content { flex: 1; display: flex; overflow: hidden; }
+
+#chat-col { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#chat-log {
+  flex: 1; overflow-y: auto; padding: 28px 36px; display: flex; flex-direction: column; gap: 22px;
+}
+
+.message-row { display: flex; gap: 12px; max-width: 820px; width: 100%; animation: msgSlide 0.22s ease-out; }
+@keyframes msgSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.message-row.user { align-self: flex-end; flex-direction: row-reverse; }
+.msg-avatar {
+  width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  font-size: 15px; flex-shrink: 0; background: var(--bg-card); border: 1px solid var(--border-subtle);
+}
+.message-row.user .msg-avatar { background: var(--primary); border: none; }
+
+.msg-bubble {
+  padding: 16px 20px; border-radius: 14px; line-height: 1.75; font-size: 14px;
+  background: var(--bg-card); border: 1px solid var(--border-subtle); position: relative;
+  max-width: calc(100% - 46px); word-break: break-word;
+}
+.message-row.user .msg-bubble {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #fff; border: none; box-shadow: 0 4px 16px var(--primary-glow);
+  white-space: pre-wrap;
+}
+.msg-bubble.error { background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3); color: #fda4af; }
+
+.markdown-body { color: #f1f5f9; line-height: 1.75; }
+.markdown-body p { margin-bottom: 12px; }
+.markdown-body p:last-child { margin-bottom: 0; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+  color: #fff; font-weight: 700; margin-top: 18px; margin-bottom: 10px; line-height: 1.35;
+}
+.markdown-body h1 { font-size: 17px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 6px; }
+.markdown-body h2 { font-size: 15.5px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 5px; }
+.markdown-body h3 { font-size: 14.5px; }
+.markdown-body h4 { font-size: 13.5px; }
+.markdown-body ul, .markdown-body ol {
+  margin-top: 6px; margin-bottom: 12px; padding-left: 24px;
+}
+.markdown-body li {
+  margin-bottom: 6px; line-height: 1.65;
+}
+.markdown-body li::marker { color: var(--primary-light); }
+.markdown-body hr {
+  border: none; border-top: 1px solid var(--border-subtle); margin: 16px 0;
+}
+.markdown-body strong { color: #fff; font-weight: 700; }
+.markdown-body blockquote {
+  border-left: 3px solid var(--primary); padding: 6px 14px;
+  background: rgba(99,102,241,0.06); border-radius: 0 8px 8px 0;
+  margin: 10px 0; color: var(--text-muted);
+}
+.markdown-body code {
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+  background: rgba(0,0,0,0.4); padding: 2px 6px; border-radius: 5px;
+  color: #38bdf8; border: 1px solid rgba(255,255,255,0.08);
+}
+.markdown-body pre {
+  background: #090d16; border: 1px solid var(--border-subtle);
+  border-radius: 10px; padding: 12px 14px; margin: 12px 0;
+  overflow-x: auto;
+}
+.markdown-body pre code {
+  background: transparent; padding: 0; border: none; color: #e2e8f0; font-size: 12px;
+}
+.markdown-body table {
+  width: 100%; border-collapse: collapse; margin: 14px 0;
+  border-radius: 8px; overflow: hidden; border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+}
+.markdown-body th {
+  background: rgba(99,102,241,0.12); color: #fff; font-weight: 700;
+  text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border-subtle);
+}
+.markdown-body td {
+  padding: 8px 12px; border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted); background: rgba(0,0,0,0.15);
+}
+.markdown-body tr:last-child td { border-bottom: none; }
+.markdown-body tr:hover td { background: rgba(255,255,255,0.02); color: var(--text-main); }
+
+.model-citation {
+  display: inline-flex; align-items: center; gap: 5px; background: rgba(99,102,241,0.12);
+  border: 1px solid rgba(99,102,241,0.25); border-radius: 6px; padding: 2px 8px;
+  font-size: 11px; color: var(--primary-light); font-weight: 600; margin-bottom: 10px;
+}
+.citation-sources {
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.source-tag-group { display: flex; flex-wrap: wrap; gap: 5px; }
+.src-pill {
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border-subtle);
+  border-radius: 5px; padding: 2px 8px; font-size: 11px; font-family: 'JetBrains Mono', monospace;
+  color: var(--cyan);
+}
+.chunk-details {
+  background: rgba(0,0,0,0.25); border-radius: 8px; border: 1px solid var(--border-subtle);
+  padding: 8px 12px; margin-top: 4px;
+}
+.chunk-details summary { cursor: pointer; color: var(--primary-light); font-size: 11.5px; font-weight: 600; }
+.chunk-snippet {
+  font-size: 11.5px; color: var(--text-muted); margin-top: 6px; padding-left: 8px;
+  border-left: 2px solid var(--cyan); line-height: 1.5;
+}
+
+.typing-wave { display: flex; gap: 5px; padding: 14px 18px; }
+.wave-dot { width: 6px; height: 6px; background: var(--primary-light); border-radius: 50%; animation: wave 1.2s infinite ease-in-out; }
+.wave-dot:nth-child(2) { animation-delay: 0.2s; }
+.wave-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes wave { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-7px); } }
+
+#input-wrapper {
+  padding: 16px 36px 24px; background: linear-gradient(to top, var(--bg-base) 85%, transparent); flex-shrink: 0;
+}
+.gemini-composer {
+  max-width: 820px; margin: 0 auto; display: flex; flex-direction: column;
+  background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.45); transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.gemini-composer:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+
+#composer-file-tray {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0;
+}
+.file-chip-badge {
+  display: inline-flex; align-items: center; gap: 6px; background: rgba(99,102,241,0.12);
+  border: 1px solid rgba(99,102,241,0.3); border-radius: 6px; padding: 4px 8px;
+  font-size: 11.5px; color: var(--text-main); font-weight: 500;
+}
+.file-chip-badge.ready {
+  background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.3); color: var(--emerald);
+}
+.file-chip-icon { font-size: 12px; }
+
+.composer-inner-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 14px; position: relative;
+}
+
+.attach-btn-container { position: relative; }
+.attach-btn {
+  background: transparent; border: none; color: var(--text-muted);
+  width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+}
+.attach-btn:hover { background: rgba(255,255,255,0.08); color: var(--primary-light); }
+.attach-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.upload-menu {
+  position: absolute; bottom: 50px; left: 0; background: var(--bg-surface);
+  border: 1px solid var(--border-subtle); border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+  padding: 6px; display: none; flex-direction: column; gap: 2px; width: 210px; z-index: 100;
+  animation: popIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.upload-menu.show { display: flex; }
+@keyframes popIn { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+
+.upload-menu-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 7px;
+  cursor: pointer; transition: background 0.15s; font-size: 12.5px; color: var(--text-muted);
+  background: transparent; border: none; width: 100%; text-align: left;
+}
+.upload-menu-item:hover { background: var(--bg-card); color: var(--text-main); }
+.menu-icon { font-size: 15px; }
+
+.hidden-file-input { display: none; }
+
+#query-input {
+  flex: 1; background: transparent; border: none; color: #fff; font-family: inherit;
+  font-size: 14.5px; line-height: 1.5; outline: none; resize: none; min-height: 38px; max-height: 140px; padding: 7px 0;
+}
+#query-input::placeholder { color: var(--text-faint); }
+
+.send-btn {
+  background: var(--primary); color: #fff; border: none; border-radius: 10px;
+  width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+}
+.send-btn:hover { background: var(--primary-light); transform: scale(1.05); }
+.send-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+.send-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+#pipe-panel {
+  width: var(--pipe-w);
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+#pipe-panel.collapsed { width: 0; }
+
+.pipe-header {
+  padding: 18px 20px; border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.pipe-header-title { font-weight: 700; font-size: 13.5px; color: #fff; display: flex; align-items: center; gap: 8px; }
+.live-indicator { font-size: 10px; background: rgba(99,102,241,0.15); color: var(--primary-light); padding: 2px 7px; border-radius: 99px; font-weight: 700; }
+
+.pipe-content { flex: 1; overflow-y: auto; padding: 20px 18px; }
+
+.pipeline-flow { display: flex; flex-direction: column; }
+.flow-step { display: flex; gap: 14px; position: relative; padding-bottom: 22px; }
+.flow-step:last-child { padding-bottom: 0; }
+
+.flow-step-left { display: flex; flex-direction: column; align-items: center; width: 34px; flex-shrink: 0; }
+.step-node {
+  width: 34px; height: 34px; border-radius: 10px; background: var(--bg-card);
+  border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--text-faint); transition: all 0.3s; z-index: 2;
+}
+.step-node.running {
+  background: rgba(245,158,11,0.15); border-color: var(--amber); color: var(--amber);
+  box-shadow: 0 0 15px rgba(245,158,11,0.3); animation: pulse 1s infinite alternate;
+}
+.step-node.done {
+  background: rgba(16,185,129,0.15); border-color: var(--emerald); color: var(--emerald);
+  box-shadow: 0 0 12px var(--emerald-glow);
+}
+.step-node.error {
+  background: rgba(244,63,94,0.15); border-color: var(--rose); color: var(--rose);
+}
+@keyframes pulse { from { opacity: 0.7; } to { opacity: 1; transform: scale(1.05); } }
+
+.step-track-line {
+  width: 2px; flex: 1; background: var(--border-subtle); margin-top: 4px; transition: background 0.3s;
+}
+.step-track-line.done { background: var(--emerald); }
+
+.flow-step-right { flex: 1; padding-top: 5px; min-width: 0; }
+.step-title-text { font-size: 12.5px; font-weight: 600; color: var(--text-muted); line-height: 1.4; transition: color 0.2s; }
+.step-title-text.active { color: #fff; }
+.step-meta-desc { font-size: 11px; color: var(--text-faint); margin-top: 1px; }
+
+.pipeline-chunk-shelf {
+  margin-top: 8px; display: flex; flex-direction: column; gap: 5px;
+}
+.p-chunk {
+  background: var(--bg-card); border-left: 2px solid var(--cyan);
+  border-radius: 0 6px 6px 0; padding: 7px 10px; font-size: 11px; color: var(--text-muted);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2); animation: msgSlide 0.2s ease-out;
+}
+.p-chunk-header { color: var(--cyan); font-weight: 700; margin-bottom: 2px; display: flex; justify-content: space-between; }
+
+.empty-pipeline {
+  text-align: center; padding: 48px 16px; color: var(--text-faint); font-size: 12.5px;
+}
+.empty-icon { font-size: 34px; margin-bottom: 10px; opacity: 0.4; }
+
+@media (max-width: 1024px) { #pipe-panel { width: 0; } }
+@media (max-width: 768px) { #sidebar { width: 0; } }
+</style>
+</head>
+<body>
+
+<div class="ambient-glow-1"></div>
+<div class="ambient-glow-2"></div>
+
+<nav id="sidebar">
+  <div class="sb-header">
+    <div class="brand-group">
+      <div class="brand-badge">⚡</div>
+      <div class="brand-title">Multi-Doc RAG</div>
+    </div>
+    <button class="btn-new-chat" id="btn-new-chat">+ New Chat</button>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric-box">
+      <div class="metric-val indigo" id="st-convs">0</div>
+      <div class="metric-label">Sessions</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-val green" id="st-chunks">0</div>
+      <div class="metric-label">Chunks</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-val" id="st-msgs">0</div>
+      <div class="metric-label">Messages</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-val" id="st-llms">3/5</div>
+      <div class="metric-label">Active LLMs</div>
+    </div>
+  </div>
+
+  <div class="sb-section-label">Chat History</div>
+  <div id="conv-list"></div>
+
+  <div class="sb-llm-status">
+    <div class="sb-llm-title">Multi-LLM Fallback Chain</div>
+    <div id="llm-rows"></div>
+  </div>
+</nav>
+
+<div id="main">
+  <header id="header">
+    <div class="header-left">
+      <button class="icon-btn" id="btn-toggle-sidebar" title="Toggle Sidebar">☰</button>
+      <div class="page-title" id="active-title">Multi-Doc RAG Application</div>
+    </div>
+
+    <div class="header-right">
+      <div class="db-tag">
+        <div class="pulse-circle"></div>
+        <span id="session-db-status">Isolated Vector DB Ready</span>
+      </div>
+      <button class="icon-btn" id="btn-toggle-pipe" title="Toggle Real-Time Pipeline">⚡</button>
+    </div>
+  </header>
+
+  <div id="content">
+    <div id="chat-col">
+      <div id="chat-log"></div>
+
+      <div id="input-wrapper">
+        <div class="gemini-composer">
+          <div id="composer-file-tray"></div>
+
+          <div class="composer-inner-row">
+            <input type="file" id="file-input-pdf" class="hidden-file-input" multiple accept=".pdf" />
+            <input type="file" id="file-input-word" class="hidden-file-input" multiple accept=".docx" />
+            <input type="file" id="file-input-text" class="hidden-file-input" multiple accept=".txt,.md,.csv,.json,.py,.log" />
+
+            <div class="attach-btn-container">
+              <button class="attach-btn" id="btn-attach" title="Attach Documents">
+                <svg viewBox="0 0 24 24">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                </svg>
+              </button>
+
+              <div class="upload-menu" id="upload-menu">
+                <button class="upload-menu-item" id="opt-upload-pdf">
+                  <span class="menu-icon">📕</span>
+                  <span>Upload PDF</span>
+                </button>
+                <button class="upload-menu-item" id="opt-upload-word">
+                  <span class="menu-icon">📘</span>
+                  <span>Upload Word Document</span>
+                </button>
+                <button class="upload-menu-item" id="opt-upload-text">
+                  <span class="menu-icon">📝</span>
+                  <span>Upload Text / Data File</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea id="query-input" placeholder="Ask Question about attached documents..." rows="1"></textarea>
+            
+            <button class="send-btn" id="btn-send" title="Send Query (Enter)">
+              <svg viewBox="0 0 24 24">
+                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="pipe-panel">
+      <div class="pipe-header">
+        <div class="pipe-header-title">
+          <span>⚡</span>
+          <span>Session Pipeline Engine</span>
+        </div>
+        <span class="live-indicator">LIVE TELEMETRY</span>
+      </div>
+
+      <div class="pipe-content">
+        <div class="empty-pipeline" id="pipe-empty">
+          <div class="empty-icon">⚙️</div>
+          Execute a query to inspect live session vector search & multi-LLM processing stages.
+        </div>
+        <div class="pipeline-flow" id="step-flow" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentConvId = null;
+let isBusy = false;
+let sessionFiles = [];
+
+const FLOW_STEPS = [
+  { n: 1, icon: "🗄️", title: "Dedicated Session VectorStore", desc: "Checking ChromaDB partition for current chat" },
+  { n: 2, icon: "🔍", title: "Shared MiniLM Encoder", desc: "sentence-transformers/all-MiniLM-L6-v2 in RAM" },
+  { n: 3, icon: "📄", title: "Vector Cosine Similarity", desc: "Retrieving cross-document relevant text chunks" },
+  { n: 4, icon: "📝", title: "Prompt Context Grounding", desc: "Compiling multi-document citations & system bounds" },
+  { n: 5, icon: "🤖", title: "Multi-LLM Orchestration", desc: "Ultra-fast response with resilient fallbacks" },
+  { n: 6, icon: "💾", title: "Session History Persistence", desc: "Caching query embeddings & conversation state" },
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+async function refreshDashboard() {
+  try {
+    const url = currentConvId ? `/api/stats?conv_id=${currentConvId}` : "/api/stats";
+    const res = await fetch(url);
+    const d = await res.json();
+    $("st-convs").textContent = d.conversations;
+    $("st-chunks").textContent = d.chunks;
+    $("st-msgs").textContent = d.messages;
+    const avail = d.llm_status.filter(l => l.available).length;
+    $("st-llms").textContent = `${avail}/${d.llm_status.length}`;
+
+    if (d.files && d.files.length) {
+      sessionFiles = d.files;
+      renderComposerFileTray();
+      $("session-db-status").textContent = `${d.files.length} File(s) · ${d.chunks} Chunks`;
+    } else {
+      $("session-db-status").textContent = currentConvId ? "No Docs Yet (Click 📎)" : "Workspace Ready";
+    }
+
+    $("llm-rows").innerHTML = d.llm_status.map((m, idx) => `
+      <div class="llm-item">
+        <span><span class="llm-dot ${m.available ? 'on' : 'off'}"></span>${idx+1}. ${esc(m.label)}</span>
+        <span class="badge-status ${m.available ? 'on' : 'off'}">${m.available ? 'Active' : 'No Key'}</span>
+      </div>
+    `).join("");
+  } catch (err) {}
+}
+
+async function loadHistory() {
+  try {
+    const res = await fetch("/api/history");
+    const list = await res.json();
+    const el = $("conv-list");
+    if (!list.length) {
+      el.innerHTML = '<div style="color:var(--text-faint);font-size:12px;padding:12px;text-align:center;">No sessions yet</div>';
+      return;
+    }
+    el.innerHTML = list.map(c => `
+      <div class="conv-item ${c.id === currentConvId ? 'active' : ''}" data-id="${c.id}">
+        <div class="conv-top-row">
+          <span>💬</span>
+          <span class="conv-title">${esc(c.title)}</span>
+          <button class="conv-del" data-id="${c.id}" title="Delete session & vector DB">✕</button>
+        </div>
+        ${c.files && c.files.length ? `
+          <div class="conv-doc-pill">
+            <span>📎</span> ${c.files.length} doc(s) (${c.chunks || 0} chunks)
+          </div>
+        ` : ''}
+      </div>
+    `).join("");
+
+    el.querySelectorAll(".conv-item").forEach(item => {
+      item.addEventListener("click", e => {
+        if (!e.target.classList.contains("conv-del")) {
+          loadSession(item.dataset.id);
+        }
+      });
+      item.querySelector(".conv-del").addEventListener("click", async e => {
+        e.stopPropagation();
+        await fetch(`/api/history/${item.dataset.id}`, { method: "DELETE" });
+        if (currentConvId === item.dataset.id) {
+          startNewSession();
+        } else {
+          loadHistory();
+          refreshDashboard();
+        }
+      });
+    });
+  } catch (err) {}
+}
+
+async function loadSession(id) {
+  currentConvId = id;
+  const res = await fetch(`/api/history/${id}`);
+  const data = await res.json();
+  const log = $("chat-log");
+  log.innerHTML = "";
+  $("active-title").textContent = data.title || "Multi-Doc RAG Application";
+  sessionFiles = data.files || [];
+  renderComposerFileTray();
+
+  data.messages.forEach(m => {
+    if (m.role === "user") appendUser(m.content);
+    else appendAssistant(m.content, m.model, m.pages || [], m.chunks || []);
+  });
+  loadHistory();
+  refreshDashboard();
+}
+
+function startNewSession() {
+  currentConvId = null;
+  sessionFiles = [];
+  renderComposerFileTray();
+  $("chat-log").innerHTML = "";
+  $("active-title").textContent = "Multi-Doc RAG Application";
+  $("session-db-status").textContent = "New Isolated Session";
+  loadHistory();
+  $("query-input").focus();
+}
+
+function renderComposerFileTray() {
+  const tray = $("composer-file-tray");
+  if (!sessionFiles.length) {
+    tray.innerHTML = "";
+    tray.style.display = "none";
+    return;
+  }
+  tray.style.display = "flex";
+  tray.innerHTML = sessionFiles.map(f => {
+    const ext = f.split('.').pop().toLowerCase();
+    let icon = "📄";
+    if (ext === "pdf") icon = "📕";
+    else if (ext === "docx" || ext === "doc") icon = "📘";
+    else if (ext === "txt" || ext === "md") icon = "📝";
+    return `
+      <div class="file-chip-badge ready" title="Indexed in this session">
+        <span class="file-chip-icon">${icon}</span>
+        <span>${esc(f)}</span>
+        <span style="font-size:10px;opacity:0.8;">✓</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function appendUser(text) {
+  const log = $("chat-log");
+  const row = document.createElement("div");
+  row.className = "message-row user";
+  row.innerHTML = `<div class="msg-avatar">🧑</div><div class="msg-bubble">${esc(text)}</div>`;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+function parseMarkdown(text) {
+  if (!text) return "";
+
+  if (typeof marked !== "undefined" && marked.parse) {
+    try {
+      marked.setOptions({ breaks: true, gfm: true });
+      return marked.parse(text);
+    } catch(e) {}
+  }
+
+  let raw = String(text);
+
+  raw = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+  const codeBlocks = [];
+  raw = raw.replace(/```([\w-]*)\n([\s\S]*?)```/g, function(match, lang, code) {
+    const idx = codeBlocks.length;
+    codeBlocks.push(`<pre><code class="language-${esc(lang)}">${esc(code.trim())}</code></pre>`);
+    return `%%%CODEBLOCK_${idx}%%%`;
+  });
+
+  raw = raw.replace(/`([^`\n]+)`/g, function(match, inlineCode) {
+    return `<code>${esc(inlineCode)}</code>`;
+  });
+
+  const lines = raw.split("\n");
+  const processedLines = [];
+  let inTable = false;
+  let tableRows = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line.startsWith("|") && line.endsWith("|")) {
+      if (/^\|[\s\-:|]+\|$/.test(line)) {
+        continue;
+      }
+      const cells = line.slice(1, -1).split("|").map(c => c.trim());
+      if (!inTable) {
+        inTable = true;
+        tableRows = [`<tr>${cells.map(c => `<th>${c}</th>`).join("")}</tr>`];
+      } else {
+        tableRows.push(`<tr>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`);
+      }
+    } else {
+      if (inTable) {
+        processedLines.push(`<table>${tableRows.join("")}</table>`);
+        inTable = false;
+        tableRows = [];
+      }
+      processedLines.push(lines[i]);
+    }
+  }
+  if (inTable) {
+    processedLines.push(`<table>${tableRows.join("")}</table>`);
+  }
+
+  raw = processedLines.join("\n");
+
+  raw = raw.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+  raw = raw.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+  raw = raw.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+
+  raw = raw.replace(/^---$/gim, '<hr/>');
+
+  raw = raw.replace(/^> (.*$)/gim, '<blockquote>$1</blockquote>');
+
+  raw = raw.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  raw = raw.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+
+  raw = raw.replace(/^[\*\-] (.+)$/gim, '<li>$1</li>');
+  raw = raw.replace(/^\d+\.\s+(.+)$/gim, '<li>$1</li>');
+
+  raw = raw.replace(/(<li>[\s\S]*?<\/li>)/g, function(match) {
+    return `<ul>${match}</ul>`;
+  });
+  raw = raw.replace(/<\/ul>\s*<ul>/g, "");
+
+  const paras = raw.split(/\n{2,}/);
+  const formattedParas = paras.map(p => {
+    p = p.trim();
+    if (!p) return "";
+    if (/^<(h[1-6]|ul|ol|table|pre|blockquote|hr|div)/i.test(p) || p.startsWith("%%%CODEBLOCK_")) {
+      return p;
+    }
+    return `<p>${p.replace(/\n/g, "<br/>")}</p>`;
+  });
+
+  raw = formattedParas.filter(Boolean).join("\n");
+
+  codeBlocks.forEach((block, idx) => {
+    raw = raw.replace(`%%%CODEBLOCK_${idx}%%%`, block);
+  });
+
+  return raw;
+}
+
+function formatMarkdown(text) {
+  return parseMarkdown(text);
+}
+
+function appendAssistant(text, model, pages, chunks) {
+  const log = $("chat-log");
+  const row = document.createElement("div");
+  row.className = "message-row";
+
+  const chunkCards = chunks.map(c => `
+    <div class="chunk-snippet">
+      <strong>${esc(c.source || "Doc")} (Page ${c.page})</strong>: ${esc(c.snippet)}...
+    </div>
+  `).join("");
+
+  const distinctSources = [...new Set(chunks.map(c => c.source || "Document"))];
+  const srcPills = distinctSources.map(s => `<span class="src-pill">${esc(s)}</span>`).join("");
+
+  const renderedHtml = formatMarkdown(text);
+
+  row.innerHTML = `
+    <div class="msg-avatar">🤖</div>
+    <div class="msg-bubble">
+      ${model ? `<div class="model-citation"><span>✦</span> Model: ${esc(model)}</div>` : ''}
+      <div class="markdown-body">${renderedHtml}</div>
+      ${chunks.length ? `
+        <div class="citation-sources">
+          <div class="source-tag-group">${srcPills}</div>
+          <details class="chunk-details">
+            <summary>View ${chunks.length} Grounded Context Citations</summary>
+            ${chunkCards}
+          </details>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+function appendThinking() {
+  const log = $("chat-log");
+  const row = document.createElement("div");
+  row.className = "message-row"; row.id = "thinking-bubble";
+  row.innerHTML = `
+    <div class="msg-avatar">🤖</div>
+    <div class="msg-bubble" style="padding:10px 14px;">
+      <div class="typing-wave">
+        <div class="wave-dot"></div><div class="wave-dot"></div><div class="wave-dot"></div>
+      </div>
+    </div>
+  `;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+function appendError(msg) {
+  const log = $("chat-log");
+  const row = document.createElement("div");
+  row.className = "message-row";
+  row.innerHTML = `<div class="msg-avatar">⚠️</div><div class="msg-bubble error">${esc(msg)}</div>`;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+function initPipelineFlow() {
+  $("pipe-empty").style.display = "none";
+  const flow = $("step-flow");
+  flow.style.display = "flex";
+  flow.innerHTML = FLOW_STEPS.map((s, idx) => `
+    <div class="flow-step" id="flow-step-${s.n}">
+      <div class="flow-step-left">
+        <div class="step-node" id="step-node-${s.n}">${s.n}</div>
+        ${idx === FLOW_STEPS.length - 1 ? '' : `<div class="step-track-line" id="step-line-${s.n}"></div>`}
+      </div>
+      <div class="flow-step-right">
+        <div class="step-title-text" id="step-txt-${s.n}">${s.icon} ${s.title}</div>
+        <div class="step-meta-desc" id="step-desc-${s.n}">${s.desc}</div>
+        <div class="pipeline-chunk-shelf" id="step-chunks-${s.n}"></div>
+      </div>
+    </div>
+  `).join("");
+
+  $("pipe-panel").classList.remove("collapsed");
+}
+
+function updatePipelineStep(n, label, status, chunks) {
+  const node = $(`step-node-${n}`);
+  const line = $(`step-line-${n}`);
+  const txt = $(`step-txt-${n}`);
+  const shelf = $(`step-chunks-${n}`);
+  if (!node) return;
+
+  node.className = `step-node ${status}`;
+  if (status === 'done') {
+    node.textContent = "✓";
+    if (line) line.classList.add("done");
+    txt.classList.add("active");
+  } else if (status === 'running') {
+    node.textContent = FLOW_STEPS[n-1].icon;
+    txt.classList.add("active");
+  } else if (status === 'error') {
+    node.textContent = "✕";
+  }
+
+  if (label) txt.textContent = `${FLOW_STEPS[n-1].icon} ${label}`;
+
+  if (chunks && shelf) {
+    shelf.innerHTML = chunks.map(c => `
+      <div class="p-chunk">
+        <div class="p-chunk-header">
+          <span>${esc(c.source || "Doc")}</span>
+          <span>P.${c.page}</span>
+        </div>
+        <div>${esc(c.snippet)}...</div>
+      </div>
+    `).join("");
+  }
+}
+
+$("btn-send").addEventListener("click", submitQuery);
+$("query-input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    submitQuery();
+  }
+});
+$("query-input").addEventListener("input", function() {
+  this.style.height = "auto";
+  this.style.height = Math.min(this.scrollHeight, 140) + "px";
+});
+
+function submitQuery() {
+  if (isBusy) return;
+  const input = $("query-input");
+  const query = input.value.trim();
+  if (!query) return;
+
+  input.value = "";
+  input.style.height = "auto";
+  isBusy = true;
+  $("btn-send").disabled = true;
+
+  appendUser(query);
+  appendThinking();
+  initPipelineFlow();
+
+  const params = new URLSearchParams({ question: query });
+  if (currentConvId) params.append("conv_id", currentConvId);
+
+  const es = new EventSource(`/ask?${params}`);
+
+  es.addEventListener("step", e => {
+    const data = JSON.parse(e.data);
+    updatePipelineStep(data.step, data.label, data.status, data.chunks);
+  });
+
+  es.addEventListener("result", e => {
+    const data = JSON.parse(e.data);
+    const th = $("thinking-bubble"); if (th) th.remove();
+    currentConvId = data.conv_id;
+    appendAssistant(data.answer, data.model, data.pages || [], data.chunks || []);
+    loadHistory();
+    refreshDashboard();
+    es.close();
+    finish();
+  });
+
+  es.addEventListener("error", e => {
+    let msg = "An unexpected error occurred.";
+    try { msg = JSON.parse(e.data).message; } catch {}
+    const th = $("thinking-bubble"); if (th) th.remove();
+    appendError(msg);
+    es.close();
+    finish();
+  });
+
+  es.onerror = () => {
+    if (isBusy) {
+      const th = $("thinking-bubble"); if (th) th.remove();
+      appendError("Stream disconnected. Check console output.");
+      es.close();
+      finish();
+    }
+  };
+}
+
+function finish() {
+  isBusy = false;
+  $("btn-send").disabled = false;
+  $("query-input").focus();
+}
+
+const uploadMenu = $("upload-menu");
+
+$("btn-attach").addEventListener("click", e => {
+  e.stopPropagation();
+  uploadMenu.classList.toggle("show");
+});
+
+document.addEventListener("click", e => {
+  if (!uploadMenu.contains(e.target) && e.target !== $("btn-attach")) {
+    uploadMenu.classList.remove("show");
+  }
+});
+
+$("opt-upload-pdf").addEventListener("click", () => {
+  uploadMenu.classList.remove("show");
+  $("file-input-pdf").click();
+});
+
+$("opt-upload-word").addEventListener("click", () => {
+  uploadMenu.classList.remove("show");
+  $("file-input-word").click();
+});
+
+$("opt-upload-text").addEventListener("click", () => {
+  uploadMenu.classList.remove("show");
+  $("file-input-text").click();
+});
+
+async function handleFileUpload(files) {
+  if (!files || !files.length) return;
+
+  const formData = new FormData();
+  for (let i = 0; i < files.length; i++) {
+    formData.append("files", files[i]);
+  }
+  if (currentConvId) {
+    formData.append("conv_id", currentConvId);
+  }
+
+  try {
+    const res = await fetch("/upload", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) {
+      appendError("Upload failed: " + (data.error || "Unknown error"));
+    } else {
+      currentConvId = data.conv_id;
+      sessionFiles = data.files || [];
+      renderComposerFileTray();
+      refreshDashboard();
+      loadHistory();
+    }
+  } catch (err) {
+    appendError("Upload error: " + err.message);
+  }
+}
+
+$("file-input-pdf").addEventListener("change", e => {
+  handleFileUpload(e.target.files);
+  e.target.value = "";
+});
+
+$("file-input-word").addEventListener("change", e => {
+  handleFileUpload(e.target.files);
+  e.target.value = "";
+});
+
+$("file-input-text").addEventListener("change", e => {
+  handleFileUpload(e.target.files);
+  e.target.value = "";
+});
+
+$("btn-toggle-sidebar").addEventListener("click", () => $("sidebar").classList.toggle("collapsed"));
+$("btn-toggle-pipe").addEventListener("click", () => $("pipe-panel").classList.toggle("collapsed"));
+$("btn-new-chat").addEventListener("click", startNewSession);
+
+refreshDashboard();
+loadHistory();
+$("query-input").focus();
+</script>
+</body>
+</html>
